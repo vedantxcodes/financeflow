@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FinanceFlow | Cloud Sync</title>
+    <style>
+        :root { 
+            --bg-color: #050505; 
+            --glass-bg: rgba(20, 20, 20, 0.7); 
+            --glass-border: rgba(255, 255, 255, 0.08); 
+            --card-bg: rgba(30, 30, 35, 0.4); 
+            --input-bg: rgba(10, 10, 10, 0.6); 
+            --text-primary: #ffffff; 
+            --text-secondary: #a0a0a0; 
+            --primary: #8a2be2; 
+            --primary-glow: rgba(138, 43, 226, 0.6); 
+            --success: #00ff9d; 
+            --success-glow: rgba(0, 255, 157, 0.5); 
+            --danger: #ff0055; 
+            --danger-glow: rgba(255, 0, 85, 0.5); 
+            --ease-elastic: cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            --ease-smooth: cubic-bezier(0.23, 1, 0.32, 1); 
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            background-color: var(--bg-color); 
+            color: var(--text-primary); 
+            display: flex; 
+            justify-content: center; 
+            min-height: 100vh; 
+            padding: 20px; 
+            overflow-x: hidden; 
+            perspective: 1000px; 
+            background-image: radial-gradient(circle at 50% 50%, #0a0a0a 0%, #000000 100%);
+        }
+
+        /* Animated Background Orbs */
+        .orb { position: fixed; border-radius: 50%; filter: blur(80px); z-index: -1; opacity: 0.5; animation: float 10s infinite alternate ease-in-out; mix-blend-mode: screen; pointer-events: none; }
+        .orb-1 { top: -10%; left: -10%; width: 50vw; height: 50vw; background: radial-gradient(circle, var(--primary), transparent); animation-duration: 14s; }
+        .orb-2 { bottom: -10%; right: -10%; width: 60vw; height: 60vw; background: radial-gradient(circle, #4c00ff, transparent); animation-duration: 18s; animation-delay: -5s; }
+        .orb-3 { top: 40%; left: 40%; width: 40vw; height: 40vw; background: radial-gradient(circle, var(--success), transparent); animation-duration: 20s; opacity: 0.2; }
+        
+        @keyframes float { 
+            0% { transform: translate(0, 0) scale(1); } 
+            100% { transform: translate(30px, 50px) scale(1.1); } 
+        }
+
+        .container { 
+            width: 100%; max-width: 1200px; 
+            background: var(--glass-bg); 
+            backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px); 
+            border: 1px solid var(--glass-border); 
+            border-radius: 30px; 
+            padding: 40px; 
+            box-shadow: 0 40px 100px rgba(0,0,0,0.9), inset 0 0 20px rgba(255,255,255,0.05); 
+            animation: entrance 1s var(--ease-smooth) forwards; 
+            position: relative; 
+            display: flex; flex-direction: column;
+        }
+
+        @keyframes entrance { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
+
+        .hidden { display: none !important; }
+        .privacy-active .blur-target { filter: blur(12px); transition: 0.5s; }
+
+        /* Buttons & Inputs */
+        .btn { 
+            cursor: pointer; padding: 12px 24px; border: none; border-radius: 14px; 
+            font-weight: 700; letter-spacing: 0.5px; transition: all 0.3s var(--ease-elastic); 
+            position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 8px; 
+            z-index: 1; white-space: nowrap;
+        }
+        
+        .btn::after {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: translateX(-100%); transition: 0.5s; z-index: -1;
+        }
+        .btn:hover::after { transform: translateX(100%); }
+
+        .btn-primary { background: var(--primary); color: white; box-shadow: 0 0 20px rgba(138, 43, 226, 0.3); }
+        .btn-primary:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 0 40px var(--primary-glow); }
+        .btn-primary:active { transform: scale(0.95); }
+
+        .btn-icon { background: rgba(255,255,255,0.05); color: white; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--glass-border); transition: all 0.3s var(--ease-elastic); flex-shrink: 0; }
+        .btn-icon:hover { background: white; color: black; transform: scale(1.15) rotate(10deg); box-shadow: 0 0 25px white; }
+
+        input, select, textarea { 
+            background: var(--input-bg); border: 1px solid var(--glass-border); color: white; 
+            padding: 16px; border-radius: 16px; width: 100%; outline: none; 
+            /* Font size 16px prevents iOS zoom on focus */
+            font-size: 16px; 
+            transition: all 0.3s var(--ease-smooth); appearance: none;
+        }
+        input:focus, select:focus, textarea:focus { 
+            transform: translateY(-2px); border-color: var(--primary); 
+            box-shadow: 0 0 25px var(--primary-glow), inset 0 0 10px rgba(0,0,0,0.5); 
+            background: rgba(0,0,0,0.9); 
+        }
+
+        /* Cards & Summary */
+        .summary-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 25px; margin-bottom: 35px; }
+        .card { 
+            background: var(--card-bg); border: 1px solid var(--glass-border); border-radius: 24px; padding: 30px; 
+            position: relative; overflow: hidden; transition: all 0.5s var(--ease-smooth); 
+        }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 15px 30px rgba(0,0,0,0.5); border-color: rgba(255,255,255,0.15); }
+        
+        .money { font-size: 2.5rem; font-weight: 800; margin-top: 5px; text-shadow: 0 5px 15px rgba(0,0,0,0.5); word-break: break-all; }
+        .money.plus { color: var(--success); text-shadow: 0 0 25px var(--success-glow); }
+        .money.minus { color: var(--danger); text-shadow: 0 0 25px var(--danger-glow); }
+
+        /* Dashboard Grid */
+        .dashboard-grid { display: grid; grid-template-columns: 380px 1fr; gap: 40px; align-items: start; }
+        
+        /* Form Inputs Layout */
+        .input-row { display: flex; gap: 15px; margin-bottom: 15px; }
+
+        /* Transaction List */
+        .split-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        
+        .list { list-style: none; max-height: 600px; overflow-y: auto; padding: 5px; perspective: 1000px; }
+        
+        .transaction-item { 
+            background: rgba(255, 255, 255, 0.02); border: 1px solid var(--glass-border); 
+            padding: 18px; margin-bottom: 15px; border-radius: 18px; 
+            display: flex; justify-content: space-between; align-items: flex-start; 
+            border-left: 4px solid transparent; 
+            transition: all 0.3s var(--ease-smooth); 
+            animation: flipIn 0.5s var(--ease-smooth) forwards; 
+            opacity: 0; transform-origin: top center;
+        }
+        
+        @keyframes flipIn {
+            from { opacity: 0; transform: rotateX(-10deg) translateY(-20px); }
+            to { opacity: 1; transform: rotateX(0) translateY(0); }
+        }
+
+        .transaction-item:hover { transform: scale(1.02) translateX(5px); background: rgba(255,255,255,0.05); z-index: 10; }
+        .transaction-item.plus { border-left-color: var(--success); }
+        .transaction-item.plus:hover { box-shadow: -5px 5px 20px rgba(0, 255, 157, 0.1); border-color: var(--success); }
+        .transaction-item.minus { border-left-color: var(--danger); }
+        .transaction-item.minus:hover { box-shadow: -5px 5px 20px rgba(255, 0, 85, 0.1); border-color: var(--danger); }
+
+        .t-name { font-weight: 700; font-size: 1.1rem; color: white; display: block; }
+        .t-tag { font-size: 0.75rem; background: rgba(255,255,255,0.08); padding: 4px 10px; border-radius: 20px; color: var(--text-secondary); margin-left: 8px; border: 1px solid rgba(255,255,255,0.05); white-space: nowrap; }
+        .t-meta { font-size: 0.85rem; color: #888; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+        
+        .actions { display: flex; gap: 8px; margin-top: 5px; justify-content: flex-end; }
+        .btn-action { background: transparent; color: #555; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: 0.2s; cursor: pointer; border: 1px solid transparent; }
+        .btn-delete:hover { color: var(--danger); border-color: var(--danger); background: rgba(255, 0, 85, 0.1); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+
+        /* Filter Panel */
+        .filter-panel { background: rgba(10, 10, 12, 0.95); border: 1px solid var(--primary); border-radius: 20px; padding: 25px; margin-bottom: 30px; animation: slideDown 0.4s var(--ease-elastic); box-shadow: 0 20px 60px rgba(0,0,0,0.8); }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-20px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+        /* --- RESPONSIVE MEDIA QUERIES --- */
+        
+        /* Tablet & Laptop (Below 950px) */
+        @media (max-width: 950px) { 
+            .dashboard-grid { grid-template-columns: 1fr; } 
+            
+            /* Disable sticky form on mobile so it doesn't block scrolling */
+            #form-card { position: static !important; margin-bottom: 30px; }
+            
+            .container { padding: 30px; }
+        }
+
+        /* Large Mobile (Below 768px) */
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .container { padding: 20px; border-radius: 20px; }
+            .split-lists { grid-template-columns: 1fr; }
+            .money { font-size: 2rem; }
+        }
+
+        /* Standard Mobile (Below 600px) */
+        @media (max-width: 600px) {
+            header { flex-direction: column; align-items: flex-start; gap: 15px; }
+            header > div:last-child { width: 100%; justify-content: space-between; }
+            .input-row { flex-direction: column; gap: 15px; }
+            .card { padding: 20px; }
+            .btn { width: 100%; } /* Full width buttons on mobile */
+            .btn-icon { width: 40px; height: 40px; }
+        }
+
+        /* Small Mobile / Foldables (Below 380px) */
+        @media (max-width: 380px) {
+            .container { padding: 15px; }
+            .transaction-item { padding: 15px 12px; }
+            .t-name { font-size: 1rem; }
+            .money { font-size: 1.8rem; }
+            /* Adjust header buttons for very narrow screens */
+            header > div:last-child { gap: 5px; }
+            .btn-icon { width: 36px; height: 36px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <div class="container">
+        <div id="login-screen" style="height: 70vh; display: flex; align-items: center; justify-content: center;">
+            <div class="card" style="width: 100%; max-width: 400px; text-align: center; border: 1px solid var(--primary);">
+                <h1 style="color: white; margin-bottom: 5px; font-size: 2.2rem; text-shadow: 0 0 30px var(--primary-glow);">FINANCE<span style="color:var(--primary);">FLOW</span></h1>
+                <p style="margin-bottom: 30px; color: var(--text-secondary);">By: Vedant Mahajan</p>
+                <form id="login-form">
+                    <input type="password" id="password" placeholder="Enter Access Code" required style="margin-bottom: 25px; text-align: center; font-size: 1.2rem; letter-spacing: 5px;">
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">ACCESS DASHBOARD</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="dashboard-screen" class="hidden">
+            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid var(--glass-border); padding-bottom: 20px;">
+                <div>
+                    <h2 id="welcome-msg" style="color: white; text-shadow: 0 0 15px rgba(255,255,255,0.3);">Finance Flow Dashboard</h2>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="width:8px; height:8px; background:var(--success); border-radius:50%; box-shadow:0 0 10px var(--success);"></span>
+                        <p style="color: var(--text-secondary); font-size: 0.9rem;">Vedant Mahajan</p>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button id="export-btn" class="btn btn-icon" title="Export CSV">⭳</button>
+                    <button id="toggle-filter-btn" class="btn btn-icon" title="Toggle Filters">⚡</button>
+                    <button id="privacy-btn" class="btn btn-icon" title="Privacy Blur">👁️</button>
+                    <button id="logout-btn" class="btn btn-icon" style="border-color: var(--danger); color: var(--danger);" title="Logout">➜]</button>
+                </div>
+            </header>
+
+            <div class="summary-container">
+                <div class="card summary-card">
+                    <h4 style="color:var(--text-secondary); text-transform:uppercase; letter-spacing:2px; font-size: 0.8rem;">Total Balance</h4>
+                    <p id="balance" class="money blur-target">₹0.00</p>
+                </div>
+                <div class="card summary-card" style="border-bottom: 2px solid var(--success);">
+                    <h4 style="color:var(--success); text-transform:uppercase; letter-spacing:2px; font-size: 0.8rem;">Income</h4>
+                    <p id="money-plus" class="money plus blur-target">+₹0.00</p>
+                </div>
+                <div class="card summary-card" style="border-bottom: 2px solid var(--danger);">
+                    <h4 style="color:var(--danger); text-transform:uppercase; letter-spacing:2px; font-size: 0.8rem;">Expense</h4>
+                    <p id="money-minus" class="money minus blur-target">-₹0.00</p>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div id="form-card" class="card" style="height: fit-content; position: sticky; top: 20px; z-index: 50;">
+                    <h3 id="form-title" style="margin-bottom: 20px; color: white;">Add Entry</h3>
+                    
+                    <form id="transaction-form">
+                        <input type="text" id="t-name" placeholder="Title (e.g., Grocery)" required style="margin-bottom: 15px; font-weight: 600;">
+                        
+                        <div class="input-row">
+                            <select id="t-mode"><option value="UPI">📱 UPI</option><option value="Card">💳 Card</option><option value="Cash">💸 Cash</option><option value="Bank">🏦 Bank</option></select>
+                            <select id="t-type"><option value="expense">Expense</option><option value="income">Income</option></select>
+                        </div>
+
+                        <div class="input-row">
+                            <input type="text" id="t-category" list="cat-list" placeholder="Category" required><datalist id="cat-list"></datalist>
+                            <input type="number" id="t-amount" placeholder="₹ Amount" min="0.01" step="0.01" required>
+                        </div>
+
+                        <div class="input-row">
+                            <input type="text" id="t-date" placeholder="DD/MM/YYYY" required>
+                            <input type="text" id="t-location" placeholder="Location (Optional)">
+                        </div>
+
+                        <textarea id="t-note" placeholder="Add a note..." style="margin-bottom: 20px;"></textarea>
+                        
+                        <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%;">ADD RECORD</button>
+                    </form>
+                </div>
+
+                <div>
+                    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                        <div style="flex:1; background: var(--card-bg); padding: 12px 20px; border-radius: 16px; display: flex; align-items: center; border: 1px solid var(--glass-border); box-shadow: inset 0 0 20px rgba(0,0,0,0.5);">
+                            <span style="margin-right: 12px; opacity: 0.7;">🔍</span>
+                            <input type="text" id="search" placeholder="Search transactions..." style="background: transparent; border: none; padding: 0; box-shadow: none;">
+                        </div>
+                    </div>
+
+                    <div id="filter-panel" class="filter-panel hidden">
+                        <h4 style="color: var(--primary); margin-bottom: 20px; display:flex; align-items:center; gap:10px;">
+                            <span>⚡ Advanced Filters</span>
+                            <span style="flex:1; height:1px; background:linear-gradient(90deg, var(--primary), transparent);"></span>
+                        </h4>
+                        <div class="filter-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px;">
+                            <div><label>Date (Exact)</label><input type="text" id="f-date" placeholder="DD/MM/YYYY"></div>
+                            <div><label>Amount (Exact)</label><input type="number" id="f-amount" placeholder="e.g. 500"></div>
+                            <div><label>Mode</label><select id="f-mode"><option value="">All Modes</option><option value="UPI">UPI</option><option value="Card">Card</option><option value="Cash">Cash</option><option value="Bank">Bank</option></select></div>
+                            <div><label>Category</label><input type="text" id="f-category" placeholder="Search Category"></div>
+                            <div><label>Location</label><input type="text" id="f-location" placeholder="Search Location"></div>
+                        </div>
+                        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px;">
+                            <button id="clear-filter-btn" class="btn" style="background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: #aaa;">Reset</button>
+                            <button id="apply-filter-btn" class="btn btn-primary">Apply Filters</button>
+                        </div>
+                    </div>
+
+                    <div class="split-lists">
+                        <div>
+                            <h3 style="color: var(--success); margin-bottom: 15px; padding-left: 10px; border-left: 3px solid var(--success);">Income</h3>
+                            <ul id="income-list" class="list"></ul>
+                        </div>
+                        <div>
+                            <h3 style="color: var(--danger); margin-bottom: 15px; padding-left: 10px; border-left: 3px solid var(--danger);">Expense</h3>
+                            <ul id="expense-list" class="list"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 1. IMPORT FIREBASE FUNCTIONS
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy, serverTimestamp, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // 2. CONFIG
+        const firebaseConfig = {
+            apiKey: "AIzaSyAAbAROoJSdKbYc6_Yd2-x6CJV7UqtfeZY",
+            authDomain: "finance-flow-bbf88.firebaseapp.com",
+            projectId: "finance-flow-bbf88",
+            storageBucket: "finance-flow-bbf88.firebasestorage.app",
+            messagingSenderId: "762633571147",
+            appId: "1:762633571147:web:c3d9a4e290c7e92a4ab6ce"
+        };
+
+        // 3. INITIALIZE DB
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        
+        // --- OFFLINE PERSISTENCE ---
+        try {
+            enableIndexedDbPersistence(db).catch((err) => {
+                if (err.code == 'failed-precondition') {
+                    console.warn('Multiple tabs open, persistence can only be enabled in one tab at a a time.');
+                } else if (err.code == 'unimplemented') {
+                    console.warn('The current browser does not support all of the features required to enable persistence');
+                }
+            });
+        } catch(e) { console.log("Persistence not supported in this environment"); }
+
+        const txCollection = collection(db, "transactions");
+
+        // --- APP STATE ---
+        const state = { 
+            session: false, 
+            transactions: [],
+            filters: { active: false, date: '', amount: '', mode: '', cat: '', loc: '' }
+        };
+
+        // --- DATE HELPERS ---
+        const isoToDisplay = (iso) => { if(!iso) return ''; const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
+        const getTodayIso = () => { const now = new Date(); return now.toISOString().split('T')[0]; };
+        
+        const setupDateInput = (id) => {
+            const el = document.getElementById(id);
+            el.addEventListener('focus', function(){ this.type = 'date'; this.value = this.dataset.iso || ''; });
+            el.addEventListener('blur', function(){ 
+                if(this.value) { this.dataset.iso = this.value; this.type = 'text'; this.value = isoToDisplay(this.dataset.iso); }
+                else { this.type='text'; }
+            });
+        }
+
+        const init = () => {
+            setupDateInput('t-date'); setupDateInput('f-date'); 
+            const today = getTodayIso();
+            const mainDate = document.getElementById('t-date');
+            mainDate.dataset.iso = today; mainDate.value = isoToDisplay(today);
+
+            if(sessionStorage.getItem('ff_session_v22') === 'active') { 
+                state.session = true; showDashboard(); 
+            }
+        }
+
+        // --- DATABASE SYNC ---
+        const subscribeToData = () => {
+            // Because persistence is enabled, this will fire IMMEDIATELY with local data
+            const q = query(txCollection, orderBy("date", "desc"));
+            onSnapshot(q, (snapshot) => {
+                state.transactions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                updateUI(true);
+            });
+        };
+
+        // --- AUTH ---
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if(document.getElementById('password').value === 'vedant@mahajan') { 
+                state.session = true; sessionStorage.setItem('ff_session_v22', 'active'); showDashboard(); 
+            } else alert("Access Denied");
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+             if(confirm('Terminating Session?')) { sessionStorage.removeItem('ff_session_v22'); location.reload(); }
+        });
+
+        const showDashboard = () => {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.remove('hidden');
+            subscribeToData();
+        };
+
+        // --- FORM HANDLER (OPTIMISTIC UI) ---
+        document.getElementById('transaction-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const val = (id) => document.getElementById(id).value;
+            const amt = Math.abs(+val('t-amount'));
+            const dateIso = document.getElementById('t-date').dataset.iso;
+            const type = val('t-type');
+            
+            if(!val('t-name') || amt <= 0 || !dateIso) {
+                alert("Please fill in all required fields (Name, Amount, Date).");
+                return;
+            }
+
+            const data = {
+                name: val('t-name'), 
+                mode: val('t-mode'), 
+                type: type,
+                category: val('t-category'), 
+                amount: type==='expense' ? -amt : amt,
+                date: dateIso, 
+                location: val('t-location'), 
+                note: val('t-note'),
+                createdAt: serverTimestamp()
+            };
+
+            // 1. FIRE AND FORGET (Don't await!)
+            // Firestore handles the local cache instantly.
+            addDoc(txCollection, data).catch(err => {
+                console.error("Sync Failed:", err);
+                alert("Note: Data saved locally but cloud sync failed. Check internet.");
+            });
+
+            // 2. RESET IMMEDIATELY
+            resetForm();
+        });
+
+        const resetForm = () => {
+            ['t-name','t-category','t-amount','t-location','t-note'].forEach(id => document.getElementById(id).value = '');
+            const today = getTodayIso();
+            const d = document.getElementById('t-date'); d.dataset.iso = today; d.value = isoToDisplay(today);
+        }
+
+        // --- DELETE LOGIC ---
+        window.removeTx = async (id) => {
+            if(!confirm("Irreversible deletion. Proceed?")) return;
+            // Delete is also optimistic by default in Firestore SDK
+            deleteDoc(doc(db, "transactions", id)).catch(e => console.error(e)); 
+        }
+
+        // --- EXPORT CSV ---
+        document.getElementById('export-btn').addEventListener('click', () => {
+            if(state.transactions.length === 0) return alert("No data to export.");
+
+            const headers = ["Date", "Title", "Amount (INR)", "Type", "Category", "Mode", "Location", "Note"];
+            const rows = state.transactions.map(t => [
+                t.date,
+                `"${t.name.replace(/"/g, '""')}"`, 
+                t.amount,
+                t.type,
+                `"${t.category.replace(/"/g, '""')}"`,
+                t.mode,
+                `"${(t.location||'').replace(/"/g, '""')}"`,
+                `"${(t.note||'').replace(/"/g, '""')}"`
+            ]);
+
+            const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `FinanceFlow_Export_${getTodayIso()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+
+        // --- UI RENDER LOGIC ---
+        const updateUI = (animate) => {
+            const allVals = state.transactions.map(t => t.amount);
+            const total = allVals.reduce((a,b)=>a+b, 0);
+            const inc = allVals.filter(x=>x>0).reduce((a,b)=>a+b, 0);
+            const exp = allVals.filter(x=>x<0).reduce((a,b)=>a+b, 0) * -1;
+            
+            const fmt = (n) => new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR'}).format(n);
+            document.getElementById('balance').innerText = fmt(total);
+            document.getElementById('money-plus').innerText = `+${fmt(inc)}`;
+            document.getElementById('money-minus').innerText = `-${fmt(exp)}`;
+
+            const cats = [...new Set(state.transactions.map(t=>t.category))];
+            document.getElementById('cat-list').innerHTML = cats.map(c=>`<option value="${c}">`).join('');
+
+            const search = document.getElementById('search').value.toLowerCase();
+            const f = state.filters;
+
+            const filtered = state.transactions.filter(t => {
+                const matchesSearch = t.name.toLowerCase().includes(search) || t.category.toLowerCase().includes(search) || (t.location && t.location.toLowerCase().includes(search));
+                if(!matchesSearch) return false;
+
+                if(f.active) {
+                    if(f.date && t.date !== f.date) return false;
+                    if(f.amount && Math.abs(t.amount) !== +f.amount) return false;
+                    if(f.mode && t.mode !== f.mode) return false;
+                    if(f.cat && !t.category.toLowerCase().includes(f.cat)) return false;
+                    if(f.loc && (!t.location || !t.location.toLowerCase().includes(f.loc))) return false;
+                }
+                return true;
+            });
+
+            renderList(filtered.filter(t=>t.amount>0), document.getElementById('income-list'), 'income', animate);
+            renderList(filtered.filter(t=>t.amount<0), document.getElementById('expense-list'), 'expense', animate);
+        }
+
+        const renderList = (items, el, type, animate) => {
+            el.innerHTML = '';
+            if(items.length === 0) { el.innerHTML = '<li style="text-align:center; padding:20px; color:var(--text-secondary); font-style:italic;">No records found</li>'; return; }
+            
+            items.forEach((t, i) => {
+                const li = document.createElement('li');
+                li.className = `transaction-item ${type==='expense'?'minus':'plus'}`;
+                if(animate) li.style.animationDelay = `${i*0.05}s`; else { li.style.animation='none'; li.style.opacity=1; }
+
+                const dateStr = isoToDisplay(t.date);
+                const amt = new Intl.NumberFormat('en-IN').format(Math.abs(t.amount));
+                const icons = {'UPI':'📱','Card':'💳','Cash':'💸','Bank':'🏦'};
+
+                li.innerHTML = `
+                    <div style="flex:1; min-width: 0;"> <div style="display:flex; align-items:center; gap:8px;">
+                            <span class="t-name" style="text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${t.name}</span>
+                            <span class="t-tag">${t.category}</span>
+                        </div>
+                        <div class="t-meta">
+                            <span>📅 ${dateStr}</span> <span>${icons[t.mode]} ${t.mode}</span>
+                            ${t.location ? `<span>📍 ${t.location}</span>` : ''}
+                        </div>
+                        ${t.note ? `<div class="t-note" style="margin-top:5px; color:#666; font-size:0.8rem;">"${t.note}"</div>` : ''}
+                    </div>
+                    <div style="text-align:right; margin-left:10px;">
+                        <div class="blur-target" style="font-weight:800; font-size:1.1rem; margin-bottom:5px; color:${type==='expense'?'var(--danger)':'var(--success)'};">${type==='expense'?'-':'+'}₹${amt}</div>
+                        <div class="actions">
+                            <button class="btn-action btn-delete" onclick="removeTx('${t.id}')" title="Delete">🗑</button>
+                        </div>
+                    </div>
+                `;
+                el.appendChild(li);
+            });
+        }
+
+        document.getElementById('privacy-btn').addEventListener('click', () => document.body.classList.toggle('privacy-active'));
+        document.getElementById('toggle-filter-btn').addEventListener('click', () => document.getElementById('filter-panel').classList.toggle('hidden'));
+        document.getElementById('apply-filter-btn').addEventListener('click', () => {
+            state.filters.active = true;
+            state.filters.date = document.getElementById('f-date').dataset.iso || '';
+            state.filters.amount = document.getElementById('f-amount').value;
+            state.filters.mode = document.getElementById('f-mode').value;
+            state.filters.cat = document.getElementById('f-category').value.toLowerCase();
+            state.filters.loc = document.getElementById('f-location').value.toLowerCase();
+            document.getElementById('toggle-filter-btn').style.background = 'var(--primary)';
+            updateUI(false);
+        });
+        document.getElementById('clear-filter-btn').addEventListener('click', () => {
+            state.filters = { active: false, date:'', amount:'', mode:'', cat:'', loc:'' };
+            ['f-date','f-amount','f-category','f-location'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('f-date').dataset.iso = ''; 
+            document.getElementById('f-mode').selectedIndex = 0;
+            document.getElementById('toggle-filter-btn').style.background = 'rgba(255,255,255,0.05)';
+            updateUI(false);
+        });
+        document.getElementById('search').addEventListener('input', () => updateUI(false));
+
+        init();
+    </script>
+</body>
+</html>
